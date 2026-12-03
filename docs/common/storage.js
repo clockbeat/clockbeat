@@ -1,3 +1,4 @@
+"use strict"
 
 let CbStorage = function (storageName, options = {}) {
     // ommiting storageName creates a non persistent local object
@@ -187,4 +188,10 @@ class ArraySet extends Set {
         return [...this.values()];
     }
 }
+
+function CbCompareSimpleJsonObjects(objectA, objectB) {
+    const entriesA = Object.entries(objectA).sort();
+    const entriesB = Object.entries(objectB).sort();
+    return (entriesA.join(",") == entriesB.join(","));
+}   
 

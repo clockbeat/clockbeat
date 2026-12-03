@@ -100,6 +100,7 @@
 		let seenVideo;
 		let seenTd;
 		const datakey = "_data_";
+		let thisYear = new Date().getFullYear();
 
 		// seen: 99 = not set
 		let rightChoices = ["Year", "Seen", "Vol"];
@@ -204,10 +205,11 @@
 				let title = row.title.toLowerCase().match(/[a-zA-Z0-9 ]/g)?.join('');
 				findDvd.push(title);
 				if (localuserdata[row.type + "#" + row.id]) {
-					if (JSON.stringify(row.userdata) == JSON.stringify(localuserdata[row.type + "#" + row.id])) {
+					if (CbCompareSimpleJsonObjects(row.userdata, localuserdata[row.type + "#" + row.id])) {
 						delete localuserdata[row.type + "#" + row.id];
 					} else {
-						row.userdata = localuserdata[row.type + "#" + row.id]
+						row.userdata = localuserdata[row.type + "#" + row.id];
+						console.log("local user data", row.id, title);
 					}
 				}
 				let seenType = row.userdata.seen ?? 99;
@@ -291,6 +293,9 @@
 					if (!dvd.userdata) {
 						dvd.userdata = { seen: 0 };
 					}
+					if (dvd.userdata.seen > 1 && dvd.userdata.seen < 99 && !dvd.userdata.seenYear) {
+						dvd.userdata.seenYear = thisYear; 
+					}
 					userDataDump[dvd.type + "#" + dvd.id] = dvd.userdata;
 				});
 				return JSON.stringify(userDataDump);
@@ -311,20 +316,21 @@
 
 							return true; //to close menu
 						}
-					},
-					{
-						title: "Copy user data to clipboard", func: async function () {
-							let text = getUserDataAsJSON();
-							let len = CbBytes(text.length);
-							if (text.length >= 20000) {
-								navigator.clipboard.writeText("*** Failed - too long ***");
-								CbWarning(`Failed - too long ${len}`);
-								return;
-							}
-							navigator.clipboard.writeText(text);
-							CbAlert(`Copied to clipboard ${len}`);
-						}
 					}
+					// ,
+					// {
+					// 	title: "Copy user data to clipboard", func: async function () {
+					// 		let text = getUserDataAsJSON();
+					// 		let len = CbBytes(text.length);
+					// 		if (text.length >= 20000) {
+					// 			navigator.clipboard.writeText("*** Failed - too long ***");
+					// 			CbWarning(`Failed - too long ${len}`);
+					// 			return;
+					// 		}
+					// 		navigator.clipboard.writeText(text);
+					// 		CbAlert(`Copied to clipboard ${len}`);
+					// 	}
+					// }
 				];
 				return clist;
 			}
@@ -492,58 +498,61 @@
 			}
 		}
 
-		function seenUpdate(type) {
+		function seenUpdate(seenType, year) {
 			if (seenVideo) {
 				if (!seenVideo.userdata) {
-					seenVideo.userdata = {};
+					seenVideo.userdata = { seenYear: 0 };
 				}
-				seenVideo.userdata.seen = type;
-
-				//TODO this is a muddle
-
+				seenVideo.userdata.seen = seenType;
 				seenGenres.forEach(code => {
 					let cd = seenVideo.genres.indexOf(code);
 					if (cd >= 0) {
 						seenVideo.genres.splice(cd, 1);
 					}
 				});
-				seenVideo.genres.push(seenGenres[type]);
-				//seenTd.className = "seen" + type;
+				seenVideo.genres.push(seenGenres[seenType]);
 				let id = seenVideo.type + "#" + seenVideo.id;
 				localuserdata[id] = localuserdata[id] ?? {};
-				localuserdata[id].seen = type;
+				localuserdata[id].seen = seenType;
+				if (seenType > 1) {
+					seenVideo.userdata.seenYear = localuserdata[id].seenYear = year ?? seenVideo.userdata.seenYear ?? thisYear;
+				} else {
+					delete seenVideo.userdata.seenYear;
+					delete localuserdata[id].seenYear;
+				}
+				console.log(id, localuserdata[id])
 				storage.save();
 				frontPage();
 			}
 		}
 
-		// &#10559; lower Left Semicircular Anticlockwise Arrow
+		function updateYear() {
+			let id = seenVideo.type + "#" + seenVideo.id;
+			CbPrompt("Seen year", localuserdata[id].seenYear, val => {
+				console.log(val);
+				seenUpdate(seenVideo.userdata.seen, +val);
+			}, null, "number")
+		}
 
 		let seenTypes = {
 			func: (controls, menuDiv) => {
-				let clist = [
-					{
-						title: "Set as " + seenGenres[0], func: e => {
-							seenUpdate(0);
+				let clist = [];
+				seenGenres.forEach((genre, ix) => {
+					clist.push({
+						title: "Set as " + genre, func: e => {
+							seenUpdate(ix);
 							return true; //close menu
 						}
-					}, {
-						title: "Set as " + seenGenres[1], func: e => {
-							seenUpdate(1);
+					});
+				});
+				if (seenVideo.userdata.seen > 1) {
+					clist.push({
+						title: "Year seen " + (seenVideo.userdata.seenYear ?? 0), func: e => {
+							updateYear();
 							return true; //close menu
 						}
-					}, {
-						title: "Set as " + seenGenres[2], func: e => {
-							seenUpdate(2);
-							return true; //close menu
-						}
-					}, {
-						title: "Set as " + seenGenres[3], func: e => {
-							seenUpdate(3);
-							return true; //close menu
-						}
-					}
-				];
+					});
+				}
 				controls.menuDiv.style.display = "block";
 				return clist;
 			}

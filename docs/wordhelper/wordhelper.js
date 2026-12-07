@@ -16,8 +16,8 @@ let black = "&#9632;";
 let white = "&#9633;";
 let storageName = "wordhelper";
 let storage = new CbStorage(storageName);
-let currentKey = storage.getItem("currentKey") ?? "html1";
-let html = storage.getItem(currentKey);
+let currentKey = storage.getItem("currentKey") ?? "data1";
+let pageData = storage.getItem(currentKey) ?? {hits: "", misses:""};
 
 if (storage.getItem("wakelock") == "on") {
     (async () => {
@@ -31,18 +31,17 @@ let params = location.hash.substring(1).split("&").reduce((res, item) => {
     res[parts[0]] = parts[1];
     return res;
 }, {}); //If no hash params is empty
-let cellCount = params["cellCount"];
+let cellCount = params["cellCount"] ?? 5;
 let hitsString = params["hits"];
 let missString = params["miss"];
 if (cellCount && hitsString != undefined && missString != undefined) {
-    currentKey = "html0";
-    html = null;
+    currentKey = "data0";
 }
 
 let lsKeys = storage.keys();
 if (lsKeys.length > 0) {
     lsKeys.forEach(key => {
-        if (key.startsWith("html")) {
+        if (key.startsWith("data")) {
             keyList.push(key);
             let num = parseInt(key.substring(4, 99));
             nextKey = (num < nextKey) ? nextKey : num;
@@ -77,7 +76,7 @@ right.onclick = e => {
     save();
     let ix = keyList.indexOf(currentKey);
     if (ix == keyList.length - 1) {
-        storage.setItem("currentKey", "html" + nextKey);
+        storage.setItem("currentKey", "data" + nextKey);
     } else {
         storage.setItem("currentKey", keyList[ix + 1]);
     }
@@ -109,37 +108,28 @@ document.addEventListener("visibilitychange", async () => {
     }
 });
 
-
-if (html) {
-    table.innerHTML = html;
-    let tds = Array.from(document.getElementsByTagName("td"));
-    tds.forEach(td => {
-        if (td.id[0] == "r") {
-            applyTdOnClick(td);
-        }
-    });
-} else {
-    for (let r = 0; r < 15; r++) {
-        let tr = addET(table, "tr");
-        tr.className = "";
-        tr.id = "r" + r;
-        for (let c = 0; c < 6; c++) {
-            let td = addET(tr, "td");
-            td.id = "r" + r + "c" + c;
-            td.innerHTML = "";
-            applyTdOnClick(td);
-            if (c == 5) {
-                td.className = "del";
-                td.innerHTML = "&#9776;";
-                if (r == 0) {
-                    tr.className = "b";
-                    td.innerHTML = "&#10006;"; //x
-                }
+for (let r = 0; r < 15; r++) {
+    let tr = addET(table, "tr");
+    tr.className = "";
+    tr.id = "r" + r;
+    for (let c = 0; c < 6; c++) {
+        let td = addET(tr, "td");
+        td.id = "r" + r + "c" + c;
+        td.innerHTML = "";
+        applyTdOnClick(td);
+        if (c == 5) {
+            td.className = "del";
+            td.innerHTML = "&#9776;";
+            if (r == 0) {
+                tr.className = "b";
+                td.innerHTML = "&#10006;"; //x
             }
         }
     }
-    save();
 }
+//save();
+
+unpack(pageData.hits, pageData.misses);
 
 boxes.innerHTML = "";
 keyList.forEach(key => {
@@ -154,8 +144,8 @@ keyList.forEach(key => {
     boxes.appendChild(sp);
 });
 
-if (currentKey == "html0" && hitsString) {
-    let rows = hitsString.length / cellCount;
+function unpack(hits, misses) {
+    let rows = Math.ceil(hits.length / 5);
     let n;
     let charPtr = 0;
     let char;
@@ -166,8 +156,8 @@ if (currentKey == "html0" && hitsString) {
         let td;
         trs[n].className = "b";
         for (let c = 0; c < cellCount; c++) {
-            char = hitsString[charPtr++];
-            if (char != "-") {
+            char = hits[charPtr++];
+            if (char != "-" && char != "") {
                 td = document.getElementById("r" + n + "c" + c);
                 td.innerHTML = char;
                 td.className = "found";
@@ -178,21 +168,28 @@ if (currentKey == "html0" && hitsString) {
     }
     charPtr = 0;
     for (; n < trs.length; n++) {
-        if (charPtr >= missString.length) {
+        if (charPtr >= misses.length) {
             break;
         }
         trs[n].className = "a";
         for (let c = 0; c < cellCount; c++) {
-            char = missString[charPtr++];
+            char = misses[charPtr++];
             let td = document.getElementById("r" + n + "c" + c);
-            if (char != "-") {
+            if (char == char.toUpperCase()) {
                 td.innerHTML = char;
             } else {
+                td.innerHTML = char.toUpperCase();
                 td.className = "selected";
             }
         }
+        td = document.getElementById("r" + n + "c" + 5);
+        td.innerHTML = "&#10006;"; //x
     }
     save();
+}
+
+if (currentKey == "data0" && hitsString) {
+    unpack(hitsString, missString);
     location = location.href.split("#")[0];;
 }
 
@@ -316,34 +313,35 @@ function addET(target, type) {
     return el;
 }
 
-function save() {
-    processSolved();
-    if (!currentKey) {
-        currentKey = "html" + nextKey;
-    }
-    storage.setItem(currentKey, table.innerHTML);
-    storage.setItem("currentKey", currentKey);
-}
-
-function processSolved() {
-    solved = [0, 0, 0, 0, 0];
-    for (let r = 0; r < 12; r++) {
-        let row = table.querySelectorAll("tr").item(r);
-        for (let c = 0; c < 5; c++) {
-            let td = row.querySelectorAll("td").item(c);
-            if (row.className == "b") {
-                if (td.className == "found") {
-                    solved[c] = Math.max(solved[c], 1);
-                } else {
-                    solved[c] = 2;
-                }
-            } else if (row.className == "a") {
-                if (solved[c] == 1 && td.className != "absent") {
-                    td.className = "unusable";
-                } else if (td.className == "unusable") {
-                    td.className = "";
-                }
+function packPage() {
+    let hits = [];
+    let misses = [];
+    Array.from(document.querySelectorAll("tr.b td")).forEach((x, ix) => {
+        if (ix % 6 != 5) {
+            console.log("Type b", x.innerHTML);
+            hits.push(x.innerHTML);
+        }
+    });
+    Array.from(document.querySelectorAll("tr.a td:not(:empty)")).forEach((x, ix) => {
+        if (ix % 6 != 5) {
+            console.log("Type a ", x.innerHTML);
+            if (x.className == "selected" || x.className == "absent") {
+                misses.push(x.innerHTML.toLocaleLowerCase());
+            } else {
+                misses.push(x.innerHTML);
             }
         }
-    }
+    });
+    return {hits, misses};
 }
+
+function save() {
+    let pack = packPage();
+    if (!currentKey) {
+        currentKey = "data" + nextKey;
+    }
+    storage.setItem(currentKey, pack);
+    storage.setItem("currentKey", currentKey);
+    storage.save();
+}
+

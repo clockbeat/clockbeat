@@ -34,10 +34,10 @@ td.absent, td.selected {
     color:rgb(240, 219, 124);
 }
 
-td.unusable {
+/* td.unusable {
     background-color: rgb(184, 214, 114);
     color:rgb(178, 206, 113);
-}
+} */
 
 td.found {
     background-color: rgb(142, 233, 106);

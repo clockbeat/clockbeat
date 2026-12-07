@@ -1,3 +1,4 @@
-let cacheName = /*time!*/ "6afed79d";
+let cacheName = /*time!*/ "6b16fc74";
 
-let projectFiles = /*files!*/ ["index.html", "solutionwords.js", "storage.js", "sw.js", "version.js", "wordfinder.html", "wordhelper.css", "wordhelper.js"];
+let projectFiles = /*files!*/ ["index.html", "storage.js", "sw.js", "version.js", "wordhelper.css", "wordhelper.js"];
+

@@ -22,19 +22,25 @@
 
 
 
-<body style="user-select: none;">
+<body id="body" style="user-select: none;">
     <input id="input" type="text" value="" />
     <div id="reload"
         style="font-size: 2em; cursor: pointer; display: block; position: absolute; right: 5; color: rgb(209, 209, 209);">
         &#10006;</div>
-        <div id="wakelock" class="wakeoff"
+    <div
+        style="font-size: 2em; cursor: pointer; display: block; position: absolute; top: 2em; right: 5; color: rgb(209, 209, 209);">
+        <div id="listicon" class="game">W</div><ul id="gamelist" class="game" style="margin-top: 0; display: none; list-style: none; padding: none; margin: none;" ></ul></div>
+    <div id="wakelock" class="wakeoff"
         style="font-size: 2em; cursor: pointer; display: block; position: absolute; left: 5; color: rgb(209, 209, 209);">
-        &#128161;</div>        
+        &#128161;</div>
+
+
     <div id="main"></div>
     <div style="font-size: 2em; width: 100%; text-align: center; color: rgb(209, 209, 209);">
         <div id="left" style="float: left; cursor: pointer;">&lt;</div>
         <div id="right" style="float: right; cursor: pointer;">&gt;</div>
         <div id="boxes">&#9632;&#9633;</div>
+        <div id="plus">&plus;</div>
     </div>
     <script src="wordhelper.js"></script>
 </body>

@@ -1,13 +1,6 @@
+"use strict"
 
-let main = document.getElementById("main");
-let input = document.getElementById("input");
-let reload = document.getElementById("reload");
-let boxes = document.getElementById("boxes");
-let left = document.getElementById("left");
-let right = document.getElementById("right");
-let wakelock = document.getElementById("wakelock");
 let wakelockSentinel;
-let table = addET(main, "table");
 let selected;
 let nextKey = 0;
 let keyList = [];
@@ -17,12 +10,21 @@ let white = "&#9633;";
 let storageName = "wordhelper";
 let storage = new CbStorage(storageName);
 let currentKey = storage.getItem("currentKey") ?? "data1";
-let pageData = storage.getItem(currentKey) ?? {hits: "", misses:""};
+let pageData = storage.getItem(currentKey) ?? {hits: "", misses: ""};
+let page = {};
+let gameData = {};
+console.log("Stored key", currentKey);
+
+document.querySelectorAll("*[id]").forEach((val) => {
+    page[val.id] = val;
+});
+let table = addET(page.main, "table");
+
 
 if (storage.getItem("wakelock") == "on") {
     (async () => {
         wakelockSentinel = await navigator.wakeLock.request('screen');
-        wakelock.className = "wakeon";
+        page.wakelock.className = "wakeon";
     })();
 }
 
@@ -46,6 +48,9 @@ if (lsKeys.length > 0) {
             let num = parseInt(key.substring(4, 99));
             nextKey = (num < nextKey) ? nextKey : num;
         }
+        if (key.startsWith("game")) {
+            keyList.push(key);
+        }
     });
 }
 if (!keyList.includes(currentKey)) {
@@ -53,41 +58,74 @@ if (!keyList.includes(currentKey)) {
     let num = parseInt(currentKey.substring(4, 99));
     nextKey = (num < nextKey) ? nextKey : num;
 }
+
 keyList.sort((a, b) => {
-    let an = parseInt(a.substring(4, 99));
-    let bn = parseInt(b.substring(4, 99));
-    return an - bn;
+    a = a.replace("data", "").replace("game", "99999");
+    b = b.replace("data", "").replace("game", "99999");
+    return a - b;
 });
 
 nextKey++;
 
-if (keyList.length < 2 || currentKey === keyList[0]) {
-    left.style.visibility = "hidden";
-} else {
-    left.onclick = e => {
-        save();
-        let ix = keyList.indexOf(currentKey);
-        storage.setItem("currentKey", keyList[ix - 1]);
-        location.reload();
-    }
+function deleteEmptyKeys() {
+    keyList.forEach(key => {
+        if (key == currentKey) return;
+        let pack = storage.getItem(key);
+        if (!pack.hits.join("") && !pack.misses.join("")) {
+            storage.removeItem(key);
+        }
+        storage.save();
+    });
 }
 
-right.onclick = e => {
+buildGameList();
+
+page.listicon.onclick = e => {
+    page.gamelist.style.display = "block";
+    e.preventDefault();
+    e.stopPropagation();
+}
+
+window.addEventListener("focus", e => {
+    location.reload();
+});
+
+page.right.onclick = e => {
     save();
     let ix = keyList.indexOf(currentKey);
     if (ix == keyList.length - 1) {
-        storage.setItem("currentKey", "data" + nextKey);
+        storage.setItem("currentKey", keyList[0]);
     } else {
         storage.setItem("currentKey", keyList[ix + 1]);
     }
+    deleteEmptyKeys();
     location.reload();
 }
 
-wakelock.onclick = async e => {
+page.left.onclick = e => {
+    save();
+    let ix = keyList.indexOf(currentKey);
+    if (ix == 0) {
+        storage.setItem("currentKey", keyList[keyList.length -1]);
+    } else {
+        storage.setItem("currentKey", keyList[ix - 1]);
+    }
+    deleteEmptyKeys();
+    location.reload();
+}
+
+page.plus.onclick = e => {
+    currentKey = null;
+    save();
+    deleteEmptyKeys();
+    location.reload();
+}
+
+page.wakelock.onclick = async e => {
     if (!wakelockSentinel) {
         try {
             wakelockSentinel = await navigator.wakeLock.request('screen');
-            wakelock.className = "wakeon";
+            page.wakelock.className = "wakeon";
             storage.setItem("wakelock", "on");
         } catch (err) {
             // the wake lock request fails - usually system related, such being low on battery
@@ -95,12 +133,15 @@ wakelock.onclick = async e => {
         }
     } else {
         wakelockSentinel.release();
-        wakelock.className = "wakeoff";
+        page.wakelock.className = "wakeoff";
         wakelockSentinel = null;
         storage.setItem("wakelock", "off");
     }
 }
 
+page.body.onclick = e => {
+    page.gamelist.style.display = "none";
+}
 
 document.addEventListener("visibilitychange", async () => {
     if (wakelockSentinel !== null && document.visibilityState === "visible") {
@@ -131,17 +172,20 @@ for (let r = 0; r < 15; r++) {
 
 unpack(pageData.hits, pageData.misses);
 
-boxes.innerHTML = "";
+page.boxes.innerHTML = "";
 keyList.forEach(key => {
     let sp = document.createElement("span");
     let thekey = key;
     sp.innerHTML = (currentKey === key) ? black : white;
+    if (key.startsWith("game")) {
+        sp.className = "game";
+    }
     sp.onclick = e => {
         storage.setItem("currentKey", thekey);
         location.reload();
     };
     sp.style.margin = "auto";
-    boxes.appendChild(sp);
+    page.boxes.appendChild(sp);
 });
 
 function unpack(hits, misses) {
@@ -182,7 +226,7 @@ function unpack(hits, misses) {
                 td.className = "selected";
             }
         }
-        td = document.getElementById("r" + n + "c" + 5);
+        let td = document.getElementById("r" + n + "c" + 5);
         td.innerHTML = "&#10006;"; //x
     }
     save();
@@ -193,8 +237,9 @@ if (currentKey == "data0" && hitsString) {
     location = location.href.split("#")[0];;
 }
 
+processSolved();
 
-reload.onclick = function (e) {
+page.reload.onclick = function (e) {
     storage.removeItem(currentKey);
     const ix = keyList.indexOf(currentKey);
     keyList.splice(ix, 1);
@@ -209,13 +254,13 @@ reload.onclick = function (e) {
     location.reload();
 }
 
-input.oninput = function (e) {
-    const chr = input.value.toUpperCase();
-    input.blur();
+page.input.oninput = function (e) {
+    const chr = page.input.value.toUpperCase();
+    page.input.blur();
     if (chr == chr.toLowerCase()) {
         return;
     }
-    input.value = "";
+    page.input.value = "";
     let match;
     if (selected.className == "" || selected.className == "selected") {
         if (match = Array.from(document.querySelectorAll("tr.a td")).find(tc => {
@@ -238,11 +283,12 @@ input.oninput = function (e) {
         if (selected.className == "selected") {
             selected.className = "absent";
         }
-    } else {
+    } else { //Here for green
         selected.innerHTML = chr;
     }
     selected = null;
     save();
+    location.reload();
 }
 
 function applyTdOnClick(td) {
@@ -274,14 +320,14 @@ function applyTdOnClick(td) {
     } else { //body square
         td.onclick = e => {
             console.log(r, c);
-            input.value = "";
+            page.input.value = "";
             if (selected && (selected.className == "selected" || selected.className == "found")) {
                 selected.className = "";
             }
             selected = td;
             if (tr.className == "") {
                 selected.className = "selected";
-                input.focus();
+                page.input.focus();
             } else if (tr.className == "a") {
                 if (selected.className) {
                     selected.className = "";
@@ -294,10 +340,11 @@ function applyTdOnClick(td) {
                     selected.innerHTML = "";
                 } else {
                     selected.className = "found";
-                    input.focus();
+                    page.input.focus();
                 }
             }
             save();
+            processSolved();
         };
     }
 }
@@ -318,13 +365,13 @@ function packPage() {
     let misses = [];
     Array.from(document.querySelectorAll("tr.b td")).forEach((x, ix) => {
         if (ix % 6 != 5) {
-            console.log("Type b", x.innerHTML);
+            //console.log("Type b", x.innerHTML);
             hits.push(x.innerHTML);
         }
     });
     Array.from(document.querySelectorAll("tr.a td:not(:empty)")).forEach((x, ix) => {
         if (ix % 6 != 5) {
-            console.log("Type a ", x.innerHTML);
+            //console.log("Type a ", x.innerHTML);
             if (x.className == "selected" || x.className == "absent") {
                 misses.push(x.innerHTML.toLocaleLowerCase());
             } else {
@@ -339,9 +386,98 @@ function save() {
     let pack = packPage();
     if (!currentKey) {
         currentKey = "data" + nextKey;
+        pack = {hits: "", misses: ""}
     }
     storage.setItem(currentKey, pack);
     storage.setItem("currentKey", currentKey);
     storage.save();
+}
+
+function buildGameList() {
+    for (let n = 0; n < localStorage.length; n++) {
+        let key = localStorage.key(n);
+        if (!key.startsWith("wordgame")) continue;
+        let content = JSON.parse(localStorage.getItem(key));
+        if (!content.guesses) continue;
+        gameData[content.type.iconChar] = content; //TODO update on click
+    }
+    Object.keys(gameData).sort().forEach(key => {
+        let li = document.createElement("li");
+        li.id = "wg" + key;
+        li.innerHTML = key;
+        li.style.padding = "none";
+        //li.style.color = "lightblue";
+        page.gamelist.appendChild(li);
+        li.onclick = e => {
+            buildGamePage(key);
+            location.reload();
+            e.preventDefault();
+            e.stopPropagation();
+        }
+    });
+
+    if (currentKey.startsWith("game")) {
+        let gameNo = currentKey.slice(4) * 1;
+        buildGamePage(gameNo);
+        page.listicon.innerHTML = gameNo;
+    } else {
+        page.listicon.innerHTML = "W";
+    }
+
+    function buildGamePage(key) {
+        let misses = [];
+        let solutionRows = 1;
+        console.log(key);
+        storage.setItem("currentKey", "game" + key);
+        let hints = gameData[key].hints;
+        let type = gameData[key].type;
+        if (type.combinePages) {
+            solutionRows = type.pageCount;
+        }
+        let hits = new Array(solutionRows * cellCount).fill("");
+        //hints.misplaced shows as yellow - may have been solved
+        //hints.partsolved - green letters, poss multiple per pos
+        //hints.solved - fully solved columns
+        hints.partSolved.forEach((ps, ix) => {
+            if (!ps) return;
+            for (let n = 0; n < ps.length; n++) {
+                hits[ix + (n * cellCount)] = ps[n];
+                delete hints.misplaced[ps[n].toUpperCase()];
+            }
+        });
+        Object.keys(hints.misplaced).forEach(mi => {
+            let ps = hints.misplaced[mi];
+            for (let n = 0; n < cellCount; n++) {
+                misses.push(
+                    ps[n] ? mi.toLowerCase() : mi.toUpperCase()
+                )
+            }
+        });
+
+        storage.setItem("game" + key, {hits, misses});
+    }
+}
+
+function processSolved() {
+    solved = [0, 0, 0, 0, 0];
+    for (let r = 0; r < 12; r++) {
+        let row = table.querySelectorAll("tr").item(r);
+        for (let c = 0; c < 5; c++) {
+            let td = row.querySelectorAll("td").item(c);
+            if (row.className == "b") {
+                if (td.className == "found") {
+                    solved[c] = Math.max(solved[c], 1);
+                } else {
+                    solved[c] = 2;
+                }
+            } else if (row.className == "a") {
+                if (solved[c] == 1 && td.className != "absent") {
+                    td.className = "unusable";
+                } else if (td.className == "unusable") { //TODO
+                    td.className = "";
+                }
+            }
+        }
+    }
 }
 

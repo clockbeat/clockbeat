@@ -4,6 +4,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="stylesheet" href="css/wordgame.css">
     <script>
+        "use strict"
+
         var swk;
         try {
             //console.clear();
@@ -39,24 +41,28 @@
 
 
 
-<body style="user-select: none;">
+<body id="body" style="user-select: none;">
     <div id="rightoptions" style="position: absolute; right: 8; top: 7; touch-action: none; user-select: none;">
-    <div id="reload"
-        style="font-size: 2em; cursor: pointer; display: block; color: rgb(209, 209, 209);  margin-bottom: 0.2em;  text-align: center;">
-        &#10006;</div>
+        <div id="reload"
+            style="font-size: 2em; cursor: pointer; display: block; color: rgb(209, 209, 209);  margin-bottom: 0.2em;  text-align: center;">
+            &#10006;</div>
         <div id="share"
-        style="cursor: pointer; display: block; color: rgb(209, 209, 209);  margin-bottom: 0.9em;  text-align: center;"><img src="images/share.svg" style="height: 1.6em;">
-        </div>      
+            style="cursor: pointer; display: block; color: rgb(209, 209, 209);  margin-bottom: 0.9em;  text-align: center;">
+            <img src="images/share.svg" style="height: 1.6em;">
+        </div>
     </div>
     <div id="leftoptions" style="position: absolute; left: 8; top: 7; touch-action: none; user-select: none;">
-        <div id="wakelock" class="wakeoff" style="font-size: 2em;  display: block; margin-left: -3px; margin-bottom: 0.2em; cursor: pointer;">
+        <div id="wakelock" class="wakeoff"
+            style="font-size: 2em;  display: block; margin-left: -3px; margin-bottom: 0.2em; cursor: pointer;">
             &#128161;</div>
 
         <div id="stats" style="font-size: 1.5em; display: block; margin-bottom: 0.6em; cursor: pointer;">
             &#128202;</div>
 
     </div>
-    <dialog id="favwords" style="font-size: 1.5em; cursor: pointer; padding: 0; border: none;"><div id="wordlist"></div> </dialog>
+    <dialog id="favwords" style="font-size: 1.5em; cursor: pointer; padding: 0; border: none;">
+        <div id="wordlist"></div>
+    </dialog>
     <div id="main" style="min-height: 16em;"></div>
     <div id="pageselect">
         <div style="width: fit-content;  margin: auto">

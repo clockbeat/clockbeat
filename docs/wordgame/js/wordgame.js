@@ -1,20 +1,9 @@
 function runIt() {
+    "use strict"
 
     console.clear();
 
-    let root = document.querySelector(':root');
-    let main = document.getElementById("main");
-    let keyboard = document.getElementById("keyboard");
-    let reload = document.getElementById("reload");
-    let stats = document.getElementById("stats");
-    let boxes = document.getElementById("boxes");
-    let pageselect = document.getElementById("pageselect");
-    let wakelock = document.getElementById("wakelock");
-    let share = document.getElementById("share");
-    let favwords = document.getElementById("favwords");
-    let wordlistDiv = document.getElementById("wordlist");
     let wakelockSentinel;
-    let table = addET(main, "table");
     let tick = "&#10003;";
     let goodInput = "";
     let gameOver = false;
@@ -22,7 +11,13 @@ function runIt() {
     let randomKey;
     let guesses;
     let currentPageResults;
+    let page = {};
 
+    document.querySelectorAll("*[id]").forEach((val) => {
+        page[val.id] = val;
+    });
+
+    let table = addET(page.main, "table");
     let hash = location.hash.substring(1);
     let params = hash ? hash.split("&").reduce((res, item) => {
         var parts = item.split('=');
@@ -40,13 +35,14 @@ function runIt() {
     let storage = new CbStorage(storageName);
     let settings = new CbStorage("wordgame-settings");
     const typeDetails = gametypes[params.type];
+    storage.setItem("type", typeDetails);
     let {pageCount, rowCount, cellCount, background, prefill, combinePages, showProgress} = typeDetails;
 
     if (params.share) {
         storage.clear();
         if (params.randomKey) {
             randomKey = params.randomKey;
-            storage.setItem("solutions", []);
+            //storage.setItem("solutions", []);
             storage.setItem("randomKey", params.randomKey);
         }
         if (params.guesses != undefined) {
@@ -67,13 +63,16 @@ function runIt() {
 
     let recentWords = settings.require("recentWords" + cellCount, {});
     let pageNumber = storage.getItem("pageNumber") ?? 0;
-    let solutions = storage.getItem("solutions") ?? [];
+    let solutions = [];
     guesses = storage.getItem("guesses") ?? [];
     randomKey = storage.getItem("randomKey");
 
     let random = mulberry32WithKey(randomKey); //returns new key if blank
     storage.setItem("randomKey", random.key);
     randomKey = random.key;
+    if (pageNumber) {
+        pageNumber *= 1;
+    }
 
     //console.log(params, typeDetails, randomKey);
 
@@ -81,8 +80,8 @@ function runIt() {
         pageNumber = pageCount - 1;
     }
 
-    root.style.setProperty("--cells", cellCount);
-    root.style.backgroundColor = background;
+    page.body.style.setProperty("--cells", cellCount);
+    page.body.style.backgroundColor = background;
 
     if (solutions.length == 0) {
         makeSolutions();
@@ -131,7 +130,7 @@ function runIt() {
         (async () => {
             try {
                 wakelockSentinel = await navigator.wakeLock.request('screen');
-                wakelock.className = "wakeon";
+                page.wakelock.className = "wakeon";
             } catch (err) {
                 console.log(`${err.name}, ${err.message}`);
             }
@@ -150,7 +149,7 @@ function runIt() {
         }
     }
 
-    boxes.innerHTML = "";
+    page.boxes.innerHTML = "";
 
     save();
 
@@ -160,12 +159,12 @@ function runIt() {
 
     //--------------------------------------------------------
 
-    reload.onclick = function (e) {
+    page.reload.onclick = function (e) {
         storage.clear();
         if (wakelockSentinel) {
             storage.setItem("wakelock", "on");
         }
-        storage.setItem("solutions", []);
+        //storage.setItem("solutions", []);
         location.reload();
     }
 
@@ -173,7 +172,7 @@ function runIt() {
         location.reload();
     });
 
-    stats.onclick = function (e) {
+    page.stats.onclick = function (e) {
         location.href = "stats.html#type=" + storageName;
     }
 
@@ -181,7 +180,7 @@ function runIt() {
     //     share.style.display = "none";    
     // }
 
-    share.onclick = function (e) {
+    page.share.onclick = function (e) {
         const gs = guesses.join("");
         const url = location.href + `&share=1&randomKey=${randomKey}&guesses=${gs}&pageNumber=${pageNumber}`;
         const shareData = {
@@ -197,11 +196,11 @@ function runIt() {
         }
     }
 
-    wakelock.onclick = async e => {
+    page.wakelock.onclick = async e => {
         if (!wakelockSentinel) {
             try {
                 wakelockSentinel = await navigator.wakeLock.request('screen');
-                wakelock.className = "wakeon";
+                page.wakelock.className = "wakeon";
                 storage.setItem("wakelock", "on");
             } catch (err) {
                 // the wake lock request fails - usually system related, such being low on battery
@@ -209,7 +208,7 @@ function runIt() {
             }
         } else {
             wakelockSentinel.release();
-            wakelock.className = "wakeoff";
+            page.wakelock.className = "wakeoff";
             wakelockSentinel = null;
             storage.setItem("wakelock", "off");
         }
@@ -245,7 +244,7 @@ function runIt() {
     }
 
     document.onclick = e => {
-        favwords.close();
+        page.favwords.close();
     }
 
     //-------------------------------------------------------------------
@@ -255,7 +254,7 @@ function runIt() {
             return;
         }
         let words = getRecentWords().slice(0, 6);
-        wordlistDiv.innerHTML = "";
+        page.wordlist.innerHTML = "";
         words.forEach(w => {
             let wDiv = document.createElement("div");
             wDiv.innerHTML = w;
@@ -267,13 +266,13 @@ function runIt() {
                 applyWord();
                 refreshPage();
                 save();
-                favwords.close();
+                page.favwords.close();
                 e.stopPropagation();
             }
             wDiv.className = "favword";
-            wordlistDiv.appendChild(wDiv);
+            page.wordlist.appendChild(wDiv);
         });
-        favwords.showModal();
+        page.favwords.showModal();
         e.preventDefault();
         e.stopPropagation();
     };
@@ -281,10 +280,10 @@ function runIt() {
 
     function makeOverview(pageResults) {
         let foundCount = 0;
-        boxes.innerHTML = "";
+        page.boxes.innerHTML = "";
         let barMult = 100 / cellCount;
         for (let p = 0; p < pageCount; p++) {
-            let sp = addET(boxes, "div", "box");
+            let sp = addET(page.boxes, "div", "box");
             sp.style.borderColor = background;
             sp.style.position = "relative";
             let foundbar = addET(sp, "div", "boxbar");
@@ -391,8 +390,8 @@ function runIt() {
         if (gameOver) {
             let sols = solutions.join("");
             let balance = rowCount - guesses.length;
-            pageselect.className = "gameover";
-            keyboard.className = "gameover";
+            page.pageselect.className = "gameover";
+            page.keyboard.className = "gameover";
             for (let p = 0; p < pageCount; p++) {
                 let {pageDone} = calculatePage(p);
                 let sol = solutions[p];
@@ -477,8 +476,8 @@ function runIt() {
                     pageDone = true;
                     if (combinePages) {
                         letterResults = {};
-                        solution.forEach(let => {
-                            misplaced[let] = new Array(cellCount).fill(1); 
+                        solution.forEach(letr => {
+                            misplaced[letr] = new Array(cellCount).fill(1);
                         })
                     } else {
                         pageFull = true;
@@ -556,7 +555,7 @@ function runIt() {
 
             if (hints.solved[ix] && !hints.partSolved[ix].includes(letter)) {
                 failTypes[ix] = "solvedmiss";
-                ret = false;                      
+                ret = false;
             }
 
         });
@@ -593,6 +592,7 @@ function runIt() {
         }
 
         console.log(pageResults);
+        storage.setItem("hints", pageResults[pnum].letterHints);
 
         let {rowResults, letterResults, pageDone, combinedPageLetters} = pageResults[pnum];
 
@@ -656,7 +656,7 @@ function runIt() {
             rowResults.push(new Array(cellCount).fill(0));
         }
         let letterResults = {};
-        let letterHints = {solved: new Array(cellCount).fill(1), partSolved: new Array(cellCount).fill(""),misplaced: {}}
+        let letterHints = {solved: new Array(cellCount).fill(1), partSolved: new Array(cellCount).fill(""), misplaced: {}}
         let pageDone = true;
         let combinedPageLetters = {};
         for (let p = 0; p < pageCount; p++) {
@@ -670,18 +670,18 @@ function runIt() {
                 letterResults[key] = Math.max(letterResults[key] ?? 0, cp.letterResults[key]);
             });
 
-            letterHints.misplaced =  {... letterHints.misplaced, ... cp.letterHints.misplaced}
+            letterHints.misplaced = {...letterHints.misplaced, ...cp.letterHints.misplaced}
 
             //letterHints.solved becomes whole column solved
             //partSolved becomes all column solved letters
             for (let ix = 0; ix < cellCount; ix++) {
                 letterHints.solved[ix] = letterHints.solved[ix] && cp.letterHints.solved[ix];
-                 letterHints.partSolved[ix] += cp.letterHints.partSolved[ix];
+                letterHints.partSolved[ix] += cp.letterHints.partSolved[ix];
             }
 
             solutions.forEach((sol, ix) => {
-                sol.split("").forEach(let => {
-                    combinedPageLetters[let.toUpperCase()] = ix;
+                sol.split("").forEach(letr => {
+                    combinedPageLetters[letr.toUpperCase()] = ix;
                 })
             });
 
@@ -728,7 +728,7 @@ function runIt() {
                 }
             }
         } while (loopCount >= 1000);
-        storage.setItem("solutions", solutions);
+        //storage.setItem("solutions", solutions); //all it takes!
     }
 
     function makeKeyboard(letterResults) {

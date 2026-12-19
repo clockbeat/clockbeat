@@ -1,3 +1,5 @@
+"use strict"
+
 let gametypes = {
 
     "wordgame-oct": {
@@ -14,7 +16,7 @@ let gametypes = {
         rowCount: 12,
         cellCount: 5,
         prefill: 2,
-        background: "#487c38" ,
+        background: "#487c38",
         iconChar: "6",
         showProgress: true
     },
@@ -23,7 +25,7 @@ let gametypes = {
         rowCount: 6,
         cellCount: 5,
         prefill: 0,
-        background: "#000000" ,
+        background: "#000000",
         iconChar: "1",
         combinePages: true,
         showProgress: true
@@ -33,7 +35,7 @@ let gametypes = {
         rowCount: 11,
         cellCount: 5,
         prefill: 1,
-        background: "#666666" ,
+        background: "#666666",
         iconChar: "2",
         combinePages: true,
         showProgress: false
@@ -43,10 +45,10 @@ let gametypes = {
         rowCount: 12,
         cellCount: 5,
         prefill: 0,
-        background: "#660000" ,
+        background: "#660000",
         iconChar: "3",
         combinePages: true,
         showProgress: true
-    },    
+    },
 
 }

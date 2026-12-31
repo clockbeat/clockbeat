@@ -1,7 +1,7 @@
 :root {
     font-family: sans-serif;
     box-sizing: border-box;
-    background-color: #487c38;
+    background-color: white;
     --myred: rgb(255, 171, 171);
     --myyellow: rgb(247, 226, 132);
     --mygreen: rgb(142, 233, 106);

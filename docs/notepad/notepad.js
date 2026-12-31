@@ -19,10 +19,17 @@ function thenRunIt(dataCache) {
     let filehash = 0;
     let hashchanged = false;
     let cacheKeyList = []; //since this is async we need to calculate it in advance
+    let cacheNameList = [];
 
     all.forEach((val) => {
         page[val.id] = val;
     });
+
+    let urlHash = location.hash;
+
+    if (urlHash == "#archive") {
+        localStorageArchive();
+    }
 
     function modified() {
         setTimeout(x => {
@@ -131,6 +138,7 @@ function thenRunIt(dataCache) {
         filehash = hash("");
         filetime = 0;
         updatePage("");
+        saveToCache("");
         return true;
     }
 
@@ -154,6 +162,62 @@ function thenRunIt(dataCache) {
             hash |= 0; // Constrain to 32bit integer
         }
         return hash;
+    }
+
+    function localStorageArchive(item) {
+        //item set by menu 
+        const hashesKey = "$meta";
+        let hashesTxt = localStorage.getItem(hashesKey) ??
+            '{"date": 0, "hashes": {}}';
+        let hashesLs = JSON.parse(hashesTxt);
+        let timeSaved = new Date(hashesLs.date);
+        let changes = new Set();
+
+        for (let n = 0; n < localStorage.length; n++) {
+            let key = localStorage.key(n);
+            if (key.startsWith("$")) continue;
+            let text = localStorage.getItem(key);
+            const hashVal = hash(text);
+            if (hashVal != hashesLs.hashes[key]) {
+                changes.add(key.split("-")[0]);
+            }
+            hashesLs.hashes[key] = hashVal;
+        }
+        if (changes.size == 0) {
+            CbAlert("All OK", e => {
+                if (e.type == "close") {
+                    location = "notepad.html";
+                }
+            });
+        } else {
+            let list = [...changes].join("<br>&nbsp;") + "<br><br>Last saved: " + shortDateTime(timeSaved) + "<br><br>";
+            CbModal((e) => {
+                if (e.type == "click" && e.target.type == "button") {
+                    let content = buildLocalstoragePage();
+                    let date = new Date();
+                    let fDate = date.toISOString().replace(/[-:]/g, "").substring(0, 13);
+                    download(content, `localstorage-${fDate}.json`)
+                    hashesLs.date = date.getTime();
+                    console.log(hashesLs.date, hashesLs.hashes);
+                    localStorage.setItem(hashesKey, JSON.stringify(hashesLs));
+                    location = "notepad.html";
+                }
+            }, {html: "Save to archive?<br><br>" + list, input: "OK"});
+        }
+        return true;
+    }
+
+    function download(content, filename) {
+        const blob = new Blob([content], {'type': 'text/plain'});
+        let url = URL.createObjectURL(blob);
+        let element = document.createElement("a");
+        element.href = url;
+        element.download = filename;
+        element.style_display = "none";
+        document.body.appendChild(element);
+        element.click();
+        document.body.removeChild(element);
+        URL.revokeObjectURL(url);
     }
 
     function shortDateTime(timestamp) {
@@ -241,12 +305,23 @@ function thenRunIt(dataCache) {
                 title: "Local storage fetch", func: () => queryUnload(localStorageFetch)
             }, {
                 title: "Local storage restore", submenu: localStorageRestore
+            }, {
+                title: "Local storage archive", func: localStorageArchive
             }
         ];
         return clist;
     }
 
     function localStorageFetch() {
+        let content = buildLocalstoragePage();
+        filename = "localStorage.json";
+        filehash = hash(content);
+        filetime = new Date().getTime();
+        updatePage(content);
+        return true; //to close menu
+    }
+
+    function buildLocalstoragePage() {
         let content = "";
         for (let n = 0; n < localStorage.length; n++) {
             let key = localStorage.key(n);
@@ -263,11 +338,7 @@ function thenRunIt(dataCache) {
             }
         }
         content = "{\"localStorage\": {\n" + content + "\n\n}}";
-        filename = "localStorage.json";
-        filehash = hash(content);
-        filetime = new Date().getTime();
-        updatePage(content);
-        return true; //to close menu
+        return content;
     }
 
     function localStorageRestore() {
@@ -276,7 +347,11 @@ function thenRunIt(dataCache) {
         let doRestore = keys => {
             keys.forEach(key => {
                 console.log(key, ":=", allLs[key]);
-                localStorage.setItem(key, allLs[key]);
+                if (allLs[key] === "") {
+                    localStorage.removeItem(key);
+                } else {
+                    localStorage.setItem(key, allLs[key]);
+                }
             });
             CbAlert("Updated " + keys.join(", "));
             filehash = hash(page.content.value);
@@ -331,12 +406,15 @@ function thenRunIt(dataCache) {
         listCachedData();
         let clist = [
             {
-                title: "Cache Load", submenu: cacheLoad
+                title: "Load Cache File", submenu: cacheFileLoad
             }, {
-                title: "Cache Delete", submenu: cacheDelete
+                title: "Delete Cache File", submenu: cacheFileDelete
             }, {
-                title: "Cache Save", func: cacheSave
+                title: "Save to Cache", func: cacheFileSave
+            }, {
+                title: "Delete Whole Cache", submenu: cacheDelete
             }
+
         ];
         return clist;
     }
@@ -349,9 +427,11 @@ function thenRunIt(dataCache) {
             let path = new URL(cacheRequest.url).pathname
             cacheKeyList.push(path);
         });
+        //List caches
+        cacheNameList = await caches.keys();
     }
 
-    function cacheLoad(controls) {
+    function cacheFileLoad(controls) {
         //console.log(cacheKeyList, appNameSet);
         controls.style = {
             width: "fit-content",
@@ -378,7 +458,7 @@ function thenRunIt(dataCache) {
         return clist;
     }
 
-    function cacheDelete(controls) {
+    function cacheFileDelete(controls) {
         //console.log(cacheKeyList, appNameSet);
         controls.style = {
             width: "fit-content",
@@ -399,12 +479,13 @@ function thenRunIt(dataCache) {
         return clist;
     }
 
-    function cacheSave() {
-        let fname = filename;
-        if (!fname.includes("/")) {
-            fname = pathname + "/" + fname;
-        }
+    function cacheFileSave() {
+        let fname = filename.split("/").pop();
         CbPrompt("Name", fname ?? "", (fname) => {
+            if (fname.includes("/")) {
+                CbAlert("Can't include slash");
+                return;
+            }
             console.log(fname);
             setTimeout(() => {
                 CbConfirm("Save to " + fname, async () => {
@@ -421,6 +502,30 @@ function thenRunIt(dataCache) {
             }, 100);
         });
         return true;
+    }
+
+    function cacheDelete(controls) {
+        controls.style = {
+            width: "fit-content",
+            height: "fit-content",
+            columns: "1 80vw"
+        };
+        let clist = [];
+        cacheNameList.forEach(cacheName => {
+            clist.push(
+                {
+                    title: "Delete " + cacheName, func: () => {
+                        CbConfirm("Delete cache " + cacheName, () => {
+                            caches.delete(cacheName).then(async () => {
+                                cacheNameList = await caches.keys()
+                                updateMenu({func: cacheDelete});
+                            });
+                        });
+                    }
+                }
+            );
+        });
+        return clist;
     }
 
     // ******************** FORMAT MENU ***********************    
@@ -518,7 +623,7 @@ function thenRunIt(dataCache) {
 
     CbModal(null, {theme});
 
-    CbMakeMenu(menu, resetMe, {position: "fixed", theme});
+    let updateMenu = CbMakeMenu(menu, resetMe, {position: "fixed", theme});
 
     showLastFile();
 }

@@ -139,7 +139,7 @@ function CbMakeMenu(menuFunc, secretFunc, profile) {
                 menuItem = document.createElement("a");
                 menuItem.href = "javascript:void(0)";
                 menuItem.onclick = e => {
-                    if (item.func(item)) {
+                    if (item.func(item, menu)) {
                         closeMenu();
                     }
                     secretCount = 0;
@@ -235,10 +235,16 @@ function CbModal(func, profile) {
         promptDiv.appendChild(title);
     }
 
+    if (profile.html) {
+        let html = document.createElement("div");
+        html.innerHTML = profile.html;
+        promptDiv.appendChild(html);
+    }    
+
     if (profile.input == "text") {
         let inp = document.createElement("input");
         inp.style.cssText = "font-size: 120%";
-        inp.type = "text";
+        inp.type = profile.inputType ?? "text";
         inp.onclick = e => {
             func(e, profile);
             e.stopPropagation();
@@ -273,6 +279,8 @@ function CbModal(func, profile) {
         inp.style.borderRadius = "0.4em";
         inp.onclick = e => {
             func(e);
+            promptDiv.close();
+            e.stopPropagation();
         }
         promptDiv.appendChild(inp);
     }
@@ -297,7 +305,7 @@ function CbModal(func, profile) {
 }
 
 //func is called on enter, events for every event
-function CbPrompt(title, initialValue, func, events) {
+function CbPrompt(title, initialValue, func, events, inputType) {
     //Initial value gets a click event for events
     CbModal((e, profile) => {
         if (e.type == "Enter" && e.detail.value) {
@@ -306,7 +314,7 @@ function CbPrompt(title, initialValue, func, events) {
         if (events) {
             events(e);
         }
-    }, {title: title, input: "text", initialValue});
+    }, {title: title, input: "text", initialValue, inputType});
 }
 
 //events called for every event

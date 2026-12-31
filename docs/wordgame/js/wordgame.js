@@ -3,6 +3,8 @@ function runIt() {
 
     console.clear();
 
+    let root = document.querySelector(':root');
+
     let wakelockSentinel;
     let tick = "&#10003;";
     let goodInput = "";
@@ -12,6 +14,7 @@ function runIt() {
     let guesses;
     let currentPageResults;
     let page = {};
+    let resetSwitch = 0;
 
     document.querySelectorAll("*[id]").forEach((val) => {
         page[val.id] = val;
@@ -80,8 +83,8 @@ function runIt() {
         pageNumber = pageCount - 1;
     }
 
-    page.body.style.setProperty("--cells", cellCount);
-    page.body.style.backgroundColor = background;
+    root.style.setProperty("--cells", cellCount);
+    root.style.backgroundColor = background;
 
     if (solutions.length == 0) {
         makeSolutions();
@@ -197,6 +200,7 @@ function runIt() {
     }
 
     page.wakelock.onclick = async e => {
+        resetSwitch++;
         if (!wakelockSentinel) {
             try {
                 wakelockSentinel = await navigator.wakeLock.request('screen');
@@ -212,6 +216,13 @@ function runIt() {
             wakelockSentinel = null;
             storage.setItem("wakelock", "off");
         }
+        if (resetSwitch > 10) {
+            let reg = await navigator.serviceWorker.getRegistration();
+            await reg.unregister();
+            const pathname = location.pathname.split("/")[1];
+            caches.delete(pathname + "/" + cacheName);
+            location.reload();
+        }
     }
 
     document.addEventListener("visibilitychange", async () => {
@@ -221,6 +232,7 @@ function runIt() {
     });
 
     document.onkeydown = function (e) {
+        resetSwitch = 0;
         if (!gameOver) {
             if (e.key === "Enter") {
                 applyWord();
@@ -329,6 +341,7 @@ function runIt() {
     }
 
     function keyboardPress(e) {
+        resetSwitch = 0;
         if (!gameOver) {
             goodInput += e.target.innerHTML.toUpperCase();
             goodInput = goodInput.substring(0, cellCount);
@@ -533,6 +546,7 @@ function runIt() {
     }
 
     function refreshUserInput() {
+        resetSwitch = 0;
         if (!currentPageResults) {
             applyUserInput();
             return true;
